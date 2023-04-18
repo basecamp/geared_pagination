@@ -1,3 +1,4 @@
+require 'geared_pagination/configuration'
 require 'geared_pagination/recordset'
 require 'geared_pagination/headers'
 
@@ -29,7 +30,11 @@ module GearedPagination
       end
 
       def current_page_param
-        params[:page]
+        params[page_param_name]
+      end
+
+      def page_param_name
+        GearedPagination.config.cursor_name
       end
   end
 end
