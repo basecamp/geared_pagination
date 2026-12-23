@@ -46,4 +46,16 @@ class GearedPagination::HeadersTest < ActiveSupport::TestCase
     GearedPagination::Headers.new(page: @many_page_recordset.page(Recording.all.count), controller: @controller_serving_json).apply
     assert @controller_serving_json.headers["Link"].nil?
   end
+
+  test "link keeps every value of a repeated param" do
+    controller = Controller.new(Request.new("http://example.com/recordset.json?ids%5B%5D=1&ids%5B%5D=2&page=1&q=a", "json".inquiry), {})
+    GearedPagination::Headers.new(page: @many_page_recordset.page(1), controller: controller).apply
+    assert_equal '<http://example.com/recordset.json?ids%5B%5D=1&ids%5B%5D=2&q=a&page=2>; rel="next"',
+      controller.headers["Link"]
+  end
+
+  test "no link for json request past the last page" do
+    GearedPagination::Headers.new(page: @many_page_recordset.page(Recording.all.count + 1), controller: @controller_serving_json).apply
+    assert_nil @controller_serving_json.headers["Link"]
+  end
 end

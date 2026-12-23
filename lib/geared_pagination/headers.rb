@@ -17,7 +17,7 @@ module GearedPagination
       def headers
         Hash.new.tap do |h|
           h["X-Total-Count"] = page.recordset.records_count.to_s
-          h["Link"] = next_page_link_header unless page.last?
+          h["Link"] = next_page_link_header if page.before_last?
         end
       end
 
@@ -35,7 +35,8 @@ module GearedPagination
 
       def uri(page:)
         Addressable::URI.parse(request.url).tap do |uri|
-          uri.query_values = (uri.query_values || {}).merge("page" => page)
+          # Pairs, not a hash, which would keep only the last value of a repeated param like ids[].
+          uri.query_values = (uri.query_values(Array) || []).reject { |name, _| name == "page" } << [ "page", page ]
         end.to_s
       end
   end
