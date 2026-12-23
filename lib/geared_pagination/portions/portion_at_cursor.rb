@@ -1,5 +1,6 @@
 require 'geared_pagination/ratios'
 require 'geared_pagination/cursor'
+require 'geared_pagination/invalid_page_param'
 require 'active_support/core_ext/array'
 
 module GearedPagination
@@ -73,10 +74,23 @@ module GearedPagination
 
           def conditions_on(cursor)
             if orders.all? { |order| cursor.include?(order.attribute) }
+              ensure_serializable cursor
               matches.collect { |match| match.condition_on(table, cursor) }
             else
               []
             end
+          end
+
+          # A cursor value the attribute's type can't hold (an integer past its column's range) would
+          # fail when the query is built, so it is refused as a malformed page param instead.
+          def ensure_serializable(cursor)
+            if order = orders.find { |order| !serializable?(order.attribute, cursor.fetch(order.attribute)) }
+              raise InvalidPageParam, "Cursor value for #{order.attribute} is out of range"
+            end
+          end
+
+          def serializable?(attribute, value)
+            !table.able_to_type_cast? || table.type_for_attribute(attribute).serializable?(value)
           end
 
           def matches

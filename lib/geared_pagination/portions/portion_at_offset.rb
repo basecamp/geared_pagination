@@ -8,8 +8,11 @@ module GearedPagination
       @page_number, @ratios = page_number, per_page
     end
 
+    # The largest offset a database takes. A page past it is past every row, as the page at it is.
+    MAX_OFFSET = 2**63 - 1
+
     def from(scope)
-      scope.limit(limit).offset(offset)
+      scope.limit(limit).offset([ offset, MAX_OFFSET ].min)
     end
 
     def limit

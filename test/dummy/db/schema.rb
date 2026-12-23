@@ -10,10 +10,11 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2020_05_04_213548) do
+ActiveRecord::Schema.define(version: 2026_12_22_000000) do
 
   create_table "recordings", force: :cascade do |t|
     t.integer "number"
+    t.datetime "recorded_at"
   end
 
 end

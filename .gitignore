@@ -9,6 +9,8 @@ gemfiles/*.gemfile.lock
 
 test/dummy/db/*.sqlite3
 test/dummy/db/*.sqlite3-journal
+test/dummy/db/*.sqlite3-shm
+test/dummy/db/*.sqlite3-wal
 test/dummy/log/*.log
 test/dummy/node_modules/
 test/dummy/yarn-error.log

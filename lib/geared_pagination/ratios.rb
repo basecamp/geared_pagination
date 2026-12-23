@@ -7,7 +7,7 @@ module GearedPagination
     end
 
     def [](page_number)
-      @ratios[page_number - 1] || fixed
+      page_number <= size ? @ratios[page_number - 1] : fixed
     end
 
     def cache_key
