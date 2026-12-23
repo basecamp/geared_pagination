@@ -11,5 +11,6 @@ module GearedPagination
   end
 end
 
+require 'geared_pagination/configuration'
 require 'geared_pagination/recordset'
 require 'geared_pagination/engine' if defined?(Rails)
