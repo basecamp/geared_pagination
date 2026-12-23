@@ -1,6 +1,5 @@
 require 'base64'
 require 'active_support/json'
-require 'active_support/core_ext/object/acts_like'
 require 'geared_pagination/invalid_page_param'
 
 module GearedPagination
@@ -46,16 +45,10 @@ module GearedPagination
             well_formed_values?(attributes.fetch("values", {}))
         end
 
+        # Each value is checked against its attribute's type when the page is selected (PortionAtCursor), since
+        # what a value may be depends on its column: an object is a jsonb column's value and an integer's error.
         def well_formed_values?(values)
-          values.is_a?(Hash) && values.values.all? { |value| scalar?(value) }
-        end
-
-        def scalar?(value)
-          case value
-          when nil, true, false, String, Integer then true
-          when Float then value.finite?
-          else value.acts_like?(:time) || value.acts_like?(:date)
-          end
+          values.is_a?(Hash)
         end
     end
 

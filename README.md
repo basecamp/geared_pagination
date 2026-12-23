@@ -74,7 +74,7 @@ Geared Pagination uses the ordered attributes (in the above example, `created_at
 
 Cursors encode the information Geared Pagination needs to query for the corresponding page’s records: the page number for choosing a page size, and the values of each of the ordered attributes (`created_at` and `id`).
 
-A cursor comes back from the client, so it is checked before it is used. A `page` param that isn't a cursor at all (a page number, or anything that isn't Base64-encoded JSON) reads as the first page. One that decodes but isn't the shape Geared Pagination writes (a page number that isn't an integer, values that aren't scalars, a value the attribute's type can't hold), or a `page` param that isn't a string, raises `GearedPagination::InvalidPageParam`, which Rails answers with `400 Bad Request`.
+A cursor comes back from the client, so it is checked before it is used. A `page` param that isn't a cursor at all (a page number, or anything that isn't Base64-encoded JSON) reads as the first page. One that decodes but isn't the shape Geared Pagination writes (a page number that isn't an integer, values that aren't an object, a value its attribute's type can't take to the database, such as an integer past its column's range or an array for a string column), or a `page` param that isn't a string, raises `GearedPagination::InvalidPageParam`, which Rails answers with `400 Bad Request`.
 
 ### When should I use cursor-based pagination?
 

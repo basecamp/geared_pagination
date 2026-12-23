@@ -81,16 +81,34 @@ module GearedPagination
             end
           end
 
-          # A cursor value the attribute's type can't hold (an integer past its column's range) would
-          # fail when the query is built, so it is refused as a malformed page param instead.
+          # A cursor value the attribute's type can't take to the database (an integer past its column's range,
+          # an object for a timestamp) would fail when the query is built, so it is refused as a malformed page
+          # param instead.
           def ensure_serializable(cursor)
             if order = orders.find { |order| !serializable?(order.attribute, cursor.fetch(order.attribute)) }
-              raise InvalidPageParam, "Cursor value for #{order.attribute} is out of range"
+              raise InvalidPageParam, "Cursor value for #{order.attribute} doesn't fit its type"
             end
           end
 
           def serializable?(attribute, value)
-            !table.able_to_type_cast? || table.type_for_attribute(attribute).serializable?(value)
+            type = type_for(attribute)
+            type.serializable?(value) && database_value?(value, type.serialize(value))
+          rescue ArgumentError, TypeError, RangeError
+            false
+          end
+
+          def type_for(attribute)
+            table.able_to_type_cast? ? table.type_for_attribute(attribute) : ActiveModel::Type.default_value
+          end
+
+          # An array or object becomes a database value only for a type that takes one, as a PostgreSQL array
+          # or jsonb column does. A scalar type casts it to nil, or leaves it as it is, which can't be quoted.
+          def database_value?(value, serialized)
+            !container?(serialized) && (!container?(value) || !serialized.nil?)
+          end
+
+          def container?(value)
+            value.is_a?(Hash) || value.is_a?(Array)
           end
 
           def matches

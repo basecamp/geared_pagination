@@ -70,6 +70,25 @@ class GearedPagination::InvalidPageParamTest < ActionDispatch::IntegrationTest
     assert_equal (76..105).to_a.reverse, response.parsed_body.pluck("number")
   end
 
+  test "a cursor holding an object follows a column whose values are objects" do
+    Recording.find_each { |recording| recording.update! metadata: { "n" => recording.number.to_s.rjust(3, "0") } }
+    recordset = GearedPagination::Recordset.new(Recording.all, ordered_by: { metadata: :asc, id: :asc }, per_page: 10)
+
+    first = recordset.page(nil)
+    assert_kind_of Hash, JSON.parse(Base64.urlsafe_decode64(first.next_param)).dig("values", "metadata")
+    assert_equal (11..20).to_a, recordset.page(first.next_param).records.map(&:number)
+  end
+
+  test "a cursor holding an object or array for a string column is a bad request" do
+    recordset = GearedPagination::Recordset.new(Recording.all, ordered_by: { name: :asc, id: :asc })
+
+    [ [], [ "a" ], {}, { "a" => 1 } ].each do |value|
+      assert_raises GearedPagination::InvalidPageParam, value.inspect do
+        recordset.page(cursor(page_number: 2, values: { name: value, id: 1 })).records.to_a
+      end
+    end
+  end
+
   test "a cursor value reaches the query as a quoted value of the attribute's type" do
     get ordered_recordings_path(format: :json), params: { page: cursor(page_number: 2, values: { recorded_at: "2099-01-01T00:00:00Z", number: "1 OR 1=1" }) }
     assert_response :ok
