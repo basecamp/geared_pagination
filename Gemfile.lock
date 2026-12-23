@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    geared_pagination (1.2.0)
+    geared_pagination (1.3.0)
       activesupport (>= 5.0)
       addressable (>= 2.5.0)
 
