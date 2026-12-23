@@ -2,6 +2,7 @@ require 'geared_pagination/order'
 require 'geared_pagination/ratios'
 require 'geared_pagination/page'
 require 'geared_pagination/portions'
+require 'geared_pagination/invalid_page_param'
 
 module GearedPagination
   class Recordset
@@ -45,7 +46,10 @@ module GearedPagination
       end
 
       def page_number_from(param)
-        param.to_i > 0 ? param.to_i : 1
+        case param
+        when nil, String, Integer then param.to_i > 0 ? param.to_i : 1
+        else raise InvalidPageParam, "Expected a page number, got #{param.class}"
+        end
       end
 
       def cursor_from(param)

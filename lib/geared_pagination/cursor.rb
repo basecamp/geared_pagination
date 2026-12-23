@@ -1,24 +1,55 @@
 require 'base64'
 require 'active_support/json'
+require 'geared_pagination/invalid_page_param'
 
 module GearedPagination
   class Cursor
+    ATTRIBUTES = %w[ page_number values ]
+
     class << self
+      # A param that isn't a cursor at all (not Base64, not JSON) reads as the first page, as a page number
+      # sent to a cursor-paginated action does. A cursor that decodes but isn't the shape #encode writes,
+      # or a param that is neither a string nor a page number, raises InvalidPageParam.
       def from_param(key)
-        key.present? ? decode(key) : new
-      rescue ArgumentError, JSON::ParserError
-        new
+        case key
+        when nil, Integer then new
+        when String       then key.blank? ? new : decode_or_first(key)
+        else raise InvalidPageParam, "Expected a cursor or a page number, got #{key.class}"
+        end
       end
 
       def decode(key)
-        if attributes = ActiveSupport::JSON.decode(Base64.urlsafe_decode64(key))
+        attributes = ActiveSupport::JSON.decode(Base64.urlsafe_decode64(key))
+
+        if well_formed?(attributes)
           new **attributes.deep_symbolize_keys
+        else
+          raise InvalidPageParam, "Malformed cursor"
         end
       end
 
       def encode(page_number: 1, values: {})
         Base64.urlsafe_encode64 ActiveSupport::JSON.encode(page_number: page_number, values: values)
       end
+
+      private
+        def decode_or_first(key)
+          decode(key)
+        rescue ArgumentError, JSON::ParserError
+          new
+        end
+
+        def well_formed?(attributes)
+          attributes.is_a?(Hash) && (attributes.keys - ATTRIBUTES).none? &&
+            attributes.fetch("page_number", 1).is_a?(Integer) &&
+            well_formed_values?(attributes.fetch("values", {}))
+        end
+
+        # Each value is checked against its attribute's type when the page is selected (PortionAtCursor), since
+        # what a value may be depends on its column: an object is a jsonb column's value and an integer's error.
+        def well_formed_values?(values)
+          values.is_a?(Hash)
+        end
     end
 
     attr_reader :values
