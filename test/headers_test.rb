@@ -7,6 +7,13 @@ class GearedPagination::HeadersTest < ActiveSupport::TestCase
   Request    = Struct.new(:url, :format)
   Controller = Struct.new(:request, :headers)
 
+  # Records from somewhere other than Active Record, with only what offset pagination calls.
+  SearchResults = Struct.new(:count) do
+    def offset(*) = self
+    def limit(*) = self
+    def unscope(*) = self
+  end
+
   setup do
     create_recordings
 
@@ -76,5 +83,11 @@ class GearedPagination::HeadersTest < ActiveSupport::TestCase
     GearedPagination::Headers.new(page: page, controller: controller).apply
     assert_empty page.records
     assert_nil controller.headers["Link"]
+  end
+
+  test "no link past the last page of records that aren't an Active Record relation" do
+    recordset = GearedPagination::Recordset.new(SearchResults.new(2), per_page: 1)
+    GearedPagination::Headers.new(page: recordset.page(3), controller: @controller_serving_json).apply
+    assert_nil @controller_serving_json.headers["Link"]
   end
 end

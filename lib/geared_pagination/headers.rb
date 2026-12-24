@@ -27,7 +27,7 @@ module GearedPagination
 
       # A cursor's list can shrink while it's read, leaving records on a page past the page count.
       def more_records?
-        page.before_last? || (!page.last? && page.used?)
+        page.before_last? || (!page.last? && page.recordset.orders.any? && page.used?)
       end
 
       def next_page_link_header
