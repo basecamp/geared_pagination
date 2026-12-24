@@ -42,16 +42,6 @@ module GearedPagination
       number < recordset.page_count
     end
 
-    # An offset's page is past the end by its number, so its records needn't load. A cursor's list can grow or
-    # shrink while it's read, so only its records tell, and #next_param loads those anyway.
-    def past_the_end?
-      if recordset.orders.none?
-        number > recordset.page_count
-      else
-        empty?
-      end
-    end
-
 
     def next_param
       @portion.next_param recordset.records

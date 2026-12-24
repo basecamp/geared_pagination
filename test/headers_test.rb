@@ -12,6 +12,7 @@ class GearedPagination::HeadersTest < ActiveSupport::TestCase
     def offset(*) = self
     def limit(*) = self
     def unscope(*) = self
+    def each(&) = [].each(&)
   end
 
   # A page that counts nothing, so it can only answer +last?+.
@@ -49,7 +50,7 @@ class GearedPagination::HeadersTest < ActiveSupport::TestCase
 
   test "no link for json request with single page" do
     GearedPagination::Headers.new(page: @single_page_recordset.page(1), controller: @controller_serving_json).apply
-    assert @controller_serving_html.headers["Link"].nil?
+    assert @controller_serving_json.headers["Link"].nil?
   end
 
   test "links for json request with multiple pages" do
@@ -118,12 +119,25 @@ class GearedPagination::HeadersTest < ActiveSupport::TestCase
     assert_equal '<http://example.com/recordset.json?page=3>; rel="next"', @controller_serving_json.headers["Link"]
   end
 
-  test "an offset's records aren't loaded" do
-    [ 1, 2, Recording.count, Recording.count + 1 ].each do |number|
+  test "an offset's records aren't loaded within the page count" do
+    [ 1, 2, Recording.count ].each do |number|
       page = @many_page_recordset.page(number)
       GearedPagination::Headers.new(page: page, controller: @controller_serving_json).apply
       assert_not page.records.loaded?, "Loaded page #{number}"
     end
+  end
+
+  test "link from an offset's page past the page count that still has records" do
+    assert_equal Recording.count, @many_page_recordset.page_count
+    2.times { |i| Recording.create!(number: 1_000 + i) }
+    GearedPagination::Headers.new(page: @many_page_recordset.page(Recording.count), controller: @controller_serving_json).apply
+    assert_not_nil @controller_serving_json.headers["Link"]
+  end
+
+  test "no link past the last page of a page an app wraps" do
+    page = SimpleDelegator.new(@many_page_recordset.page(Recording.count + 1))
+    GearedPagination::Headers.new(page: page, controller: @controller_serving_json).apply
+    assert_nil @controller_serving_json.headers["Link"]
   end
 
   test "no link from an empty cursor page within the page count, which would start the list over" do

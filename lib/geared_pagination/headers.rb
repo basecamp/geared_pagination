@@ -1,5 +1,4 @@
 require 'addressable/uri'
-require 'geared_pagination/page'
 
 module GearedPagination
   class Headers
@@ -26,10 +25,22 @@ module GearedPagination
         request.format&.json?
       end
 
-      # An app's own page class answers with +last?+ alone. It may count its pages some other way, and an empty
-      # page of its own needn't be the end, as when a search leaves out hits whose records are gone.
+      # Without records, there's nothing after either. They're only asked for when the page's number can't tell:
+      # past the page count, which can miss some, or at a cursor, whose list can grow or shrink while it's read
+      # and whose records #next_param loads anyway. Any other page may not have loaded its records, as for a 304.
+      #
+      # A page that counts some other way than by a Recordset is an app's own, and only its +last?+ is asked: an
+      # empty one needn't be the end, as when a search leaves out hits whose records are gone.
       def past_the_end?
-        page.instance_of?(Page) && page.past_the_end?
+        page.recordset.is_a?(Recordset) && (cursor? || past_the_count?) && page.records.each.none?
+      end
+
+      def cursor?
+        page.recordset.orders.any?
+      end
+
+      def past_the_count?
+        page.number > page.recordset.page_count
       end
 
       def next_page_link_header
