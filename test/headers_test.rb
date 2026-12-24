@@ -12,6 +12,20 @@ class GearedPagination::HeadersTest < ActiveSupport::TestCase
     def offset(*) = self
     def limit(*) = self
     def unscope(*) = self
+    def each(&) = [].each(&)
+  end
+
+  # A page that counts nothing, so it can't answer +before_last?+.
+  class UncountedPage < GearedPagination::Page
+    def initialize(number, records:, last:)
+      @number, @records, @last = number, records, last
+    end
+
+    attr_reader :number, :records
+
+    def last? = @last
+    def next_param = number + 1
+    def recordset = Struct.new(:records_count).new(3)
   end
 
   setup do
@@ -89,5 +103,14 @@ class GearedPagination::HeadersTest < ActiveSupport::TestCase
     recordset = GearedPagination::Recordset.new(SearchResults.new(2), per_page: 1)
     GearedPagination::Headers.new(page: recordset.page(3), controller: @controller_serving_json).apply
     assert_nil @controller_serving_json.headers["Link"]
+  end
+
+  test "a page class of the app's own needs only last?" do
+    GearedPagination::Headers.new(page: UncountedPage.new(2, records: [ 1 ], last: false), controller: @controller_serving_json).apply
+    assert_equal '<http://example.com/recordset.json?page=3>; rel="next"', @controller_serving_json.headers["Link"]
+
+    controller = Controller.new(Request.new("http://example.com/recordset.json", "json".inquiry), {})
+    GearedPagination::Headers.new(page: UncountedPage.new(3, records: [ 1 ], last: true), controller: controller).apply
+    assert_nil controller.headers["Link"]
   end
 end

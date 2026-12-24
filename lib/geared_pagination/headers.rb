@@ -17,7 +17,7 @@ module GearedPagination
       def headers
         Hash.new.tap do |h|
           h["X-Total-Count"] = page.recordset.records_count.to_s
-          h["Link"] = next_page_link_header if more_records?
+          h["Link"] = next_page_link_header unless page.last? || past_the_end?
         end
       end
 
@@ -25,9 +25,10 @@ module GearedPagination
         request.format&.json?
       end
 
-      # A cursor's list can shrink while it's read, leaving records on a page past the page count.
-      def more_records?
-        page.before_last? || (!page.last? && page.recordset.orders.any? && page.used?)
+      # Asked of the records, not the page count: a cursor's list can shrink while it's read, leaving
+      # records on a page past the count. Only +each+ is asked of them, as not all are Active Record relations.
+      def past_the_end?
+        !page.first? && page.records.each.none?
       end
 
       def next_page_link_header
