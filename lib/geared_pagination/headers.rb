@@ -25,10 +25,22 @@ module GearedPagination
         request.format&.json?
       end
 
-      # Asked of the records, not the page count: a cursor's list can shrink while it's read, leaving
-      # records on a page past the count. Only +each+ is asked of them, as not all are Active Record relations.
+      # Without records, there's nothing after either. They're only asked for when the page's number can't tell:
+      # past the page count, which can miss some, or at a cursor, whose list can grow or shrink while it's read
+      # and whose records #next_param loads anyway. Any other page may not have loaded its records, as for a 304.
+      #
+      # A page that counts some other way than by a Recordset is an app's own, and only its +last?+ is asked: an
+      # empty one needn't be the end, as when a search leaves out hits whose records are gone.
       def past_the_end?
-        !page.first? && page.records.each.none?
+        page.recordset.is_a?(Recordset) && (cursor? || past_the_count?) && page.records.each.none?
+      end
+
+      def cursor?
+        page.recordset.orders.any?
+      end
+
+      def past_the_count?
+        page.number > page.recordset.page_count
       end
 
       def next_page_link_header
