@@ -58,4 +58,23 @@ class GearedPagination::HeadersTest < ActiveSupport::TestCase
     GearedPagination::Headers.new(page: @many_page_recordset.page(Recording.all.count + 1), controller: @controller_serving_json).apply
     assert_nil @controller_serving_json.headers["Link"]
   end
+
+  test "link for json request past the page count while a shrinking cursor list still has records" do
+    page = GearedPagination::Recordset.new(Recording.all, ordered_by: { number: :asc }, per_page: 40).page(nil)
+    page = GearedPagination::Recordset.new(Recording.all, ordered_by: { number: :asc }, per_page: 40).page(page.next_param)
+    third_page_param = page.next_param
+    Recording.where(number: ..80).delete_all
+
+    page = GearedPagination::Recordset.new(Recording.all, ordered_by: { number: :asc }, per_page: 40).page(third_page_param)
+    GearedPagination::Headers.new(page: page, controller: @controller_serving_json).apply
+    assert_equal (81..120).to_a, page.records.map(&:number)
+    assert_equal %(<http://example.com/recordset.json?page=#{CGI.escape(page.next_param)}>; rel="next"),
+      @controller_serving_json.headers["Link"]
+
+    page = GearedPagination::Recordset.new(Recording.all, ordered_by: { number: :asc }, per_page: 40).page(page.next_param)
+    controller = Controller.new(Request.new("http://example.com/recordset.json", "json".inquiry), {})
+    GearedPagination::Headers.new(page: page, controller: controller).apply
+    assert_empty page.records
+    assert_nil controller.headers["Link"]
+  end
 end

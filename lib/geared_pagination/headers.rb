@@ -17,12 +17,17 @@ module GearedPagination
       def headers
         Hash.new.tap do |h|
           h["X-Total-Count"] = page.recordset.records_count.to_s
-          h["Link"] = next_page_link_header if page.before_last?
+          h["Link"] = next_page_link_header if more_records?
         end
       end
 
       def applicable?
         request.format&.json?
+      end
+
+      # A cursor's list can shrink while it's read, leaving records on a page past the page count.
+      def more_records?
+        page.before_last? || (!page.last? && page.used?)
       end
 
       def next_page_link_header
