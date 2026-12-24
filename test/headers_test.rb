@@ -12,10 +12,9 @@ class GearedPagination::HeadersTest < ActiveSupport::TestCase
     def offset(*) = self
     def limit(*) = self
     def unscope(*) = self
-    def each(&) = [].each(&)
   end
 
-  # A page that counts nothing, so it can't answer +before_last?+.
+  # A page that counts nothing, so it can only answer +last?+.
   class UncountedPage < GearedPagination::Page
     def initialize(number, records:, last:)
       @number, @records, @last = number, records, last
@@ -112,5 +111,30 @@ class GearedPagination::HeadersTest < ActiveSupport::TestCase
     controller = Controller.new(Request.new("http://example.com/recordset.json", "json".inquiry), {})
     GearedPagination::Headers.new(page: UncountedPage.new(3, records: [ 1 ], last: true), controller: controller).apply
     assert_nil controller.headers["Link"]
+  end
+
+  test "link from an empty page of the app's own that isn't the last" do
+    GearedPagination::Headers.new(page: UncountedPage.new(2, records: [], last: false), controller: @controller_serving_json).apply
+    assert_equal '<http://example.com/recordset.json?page=3>; rel="next"', @controller_serving_json.headers["Link"]
+  end
+
+  test "an offset's records aren't loaded" do
+    [ 1, 2, Recording.count, Recording.count + 1 ].each do |number|
+      page = @many_page_recordset.page(number)
+      GearedPagination::Headers.new(page: page, controller: @controller_serving_json).apply
+      assert_not page.records.loaded?, "Loaded page #{number}"
+    end
+  end
+
+  test "no link from an empty cursor page within the page count, which would start the list over" do
+    page = GearedPagination::Recordset.new(Recording.all, ordered_by: { number: :asc }, per_page: 40).page(nil)
+    second_page_param = page.next_param
+    Recording.where(number: 41..).update_all("number = -number")
+
+    page = GearedPagination::Recordset.new(Recording.all, ordered_by: { number: :asc }, per_page: 40).page(second_page_param)
+    GearedPagination::Headers.new(page: page, controller: @controller_serving_json).apply
+    assert_operator page.number, :<, page.recordset.page_count
+    assert_empty page.records
+    assert_nil @controller_serving_json.headers["Link"]
   end
 end

@@ -1,4 +1,5 @@
 require 'addressable/uri'
+require 'geared_pagination/page'
 
 module GearedPagination
   class Headers
@@ -25,10 +26,10 @@ module GearedPagination
         request.format&.json?
       end
 
-      # Asked of the records, not the page count: a cursor's list can shrink while it's read, leaving
-      # records on a page past the count. Only +each+ is asked of them, as not all are Active Record relations.
+      # An app's own page class answers with +last?+ alone. It may count its pages some other way, and an empty
+      # page of its own needn't be the end, as when a search leaves out hits whose records are gone.
       def past_the_end?
-        !page.first? && page.records.each.none?
+        page.instance_of?(Page) && page.past_the_end?
       end
 
       def next_page_link_header
