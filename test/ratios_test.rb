@@ -25,6 +25,12 @@ class GearedPagination::RatiosTest < ActiveSupport::TestCase
     assert_equal GearedPagination::Ratios::DEFAULTS.last, limits[99]
   end
 
+  test "non-positive or missing limits" do
+    [ 0, -1, "0", "abc", [ 10, 0 ], [] ].each do |ratios|
+      assert_raises(ArgumentError) { GearedPagination::Ratios.new(ratios) }
+    end
+  end
+
   test "cache key" do
     assert_equal "1-2-3", GearedPagination::Ratios.new([ 1, 2, 3 ]).cache_key
   end
